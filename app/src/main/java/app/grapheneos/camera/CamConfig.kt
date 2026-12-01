@@ -136,6 +136,8 @@ class CamConfig(private val mActivity: MainActivity) {
             const val WAIT_FOR_FOCUS_LOCK = "wait_for_focus_lock"
 
             const val SELF_TIMER_DURATION = "self_timer_duration"
+
+            const val CAPTURE_LENS_FACING = "capture_lens_facing"
         }
 
         object Default {
@@ -416,10 +418,15 @@ class CamConfig(private val mActivity: MainActivity) {
             editor.apply()
         }
 
-    var lensFacing = DEFAULT_LENS_FACING
+    // A capture asked by another app starts on the side it was last switched to there (a selfie stays a selfie)
+    var lensFacing = if (mActivity is CaptureActivity) {
+        commonPref.getInt(SettingValues.Key.CAPTURE_LENS_FACING, DEFAULT_LENS_FACING)
+    } else {
+        DEFAULT_LENS_FACING
+    }
 
     private var cameraSelector: CameraSelector = CameraSelector.Builder()
-        .requireLensFacing(DEFAULT_LENS_FACING)
+        .requireLensFacing(lensFacing)
         .build()
 
     var gridType: GridType = SettingValues.Default.GRID_TYPE
@@ -1126,6 +1133,9 @@ class CamConfig(private val mActivity: MainActivity) {
         // Test whether the new lens facing is supported by the current device
         // If it is supported then restart the camera with the new configuration
         if (isLensFacingSupported(lensFacing)) {
+            if (mActivity is CaptureActivity) {
+                commonPref.edit { putInt(SettingValues.Key.CAPTURE_LENS_FACING, lensFacing) }
+            }
             startCamera(true)
         } else {
             // Else revert back to the old facing (while displaying an error message
